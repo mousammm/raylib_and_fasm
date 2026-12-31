@@ -40,6 +40,7 @@
 
 \3. Registers in 64-bit intel cpu 
 
+\3.1 Basic Overview
      8  8    16  32  64
     AH AL => AX EAX RAX
     BH BL => BX EBX RBX
@@ -58,6 +59,25 @@
     Note:
         RAX => [FFFF.FFFF]
         EAX => [EEEE] => [0000.EEEE] upper 32 bits cleared
+
+\3.2 All registers [credit => https://wiki.osdev.org/CPU_Registers_x86-64]
+    64     	32     	16     	8H      8L
+    RAX 	EAX 	AX 	    AH 	    AL 	    Accumulator
+    RBX 	EBX 	BX 	    BH 	    BL 	    Base
+    RCX 	ECX 	CX 	    CH 	    CL 	    Counter
+    RDX 	EDX 	DX 	    DH 	    DL 	    Data (commonly extends the A register)
+    RSI 	ESI 	SI 	    --  	SIL 	Source index for string operations
+    RDI 	EDI 	DI 	    --  	DIL 	Destination index for string operations
+    RSP 	ESP 	SP 	    --  	SPL 	Stack Pointer
+    RBP 	EBP 	BP 	    --  	BPL 	Base Pointer (meant for stack frames)
+    R8 	    R8D 	R8W 	--  	R8B 	General purpose
+    R9      R9D 	R9W 	--  	R9B 	General purpose
+    R10 	R10D 	R10W 	--  	R10B 	General purpose
+    R11 	R11D 	R11W 	--  	R11B 	General purpose
+    R12 	R12D 	R12W 	--  	R12B 	General purpose
+    R13 	R13D 	R13W 	--  	R13B 	General purpose
+    R14 	R14D 	R14W 	--  	R14B 	General purpose
+    R15 	R15D 	R15W 	--  	R15B 	General purpose 
 
 \4. Declaring variables and lables
 
