@@ -1,0 +1,149 @@
+\1. Assembly coding in, Linux x86_64 GNU/Linux.
+
+    ISA         => x86_64
+    syntax      => Intel syntax
+    assembler   => fasm
+    ABI (both follow System V AMD64 ABI)
+        calling => Ring 3 (user space)
+        syscall => Ring 3 (user space) -> Ring 0 (kernel space)
+
+\2. fasm boiler plate
+
+\2.1 main.asm (executable file)
+    $ fasm main.asm && ./main
+
+    1 format ELF64 executable 3
+    2 entry _start
+    3
+    4 segment readable executable
+    5 _start:
+    6
+    7 segment readable writable
+    8     ; data and bss
+
+\2.2 main.asm (object file)
+    $ fasm main.asm main.o
+    $ ld main.o -o main          # entry _start call only syscall.
+    $ gcc -no-pie main.o -o main # entry main   call libc (mix asm + c)
+
+    1  format ELF64
+    2  
+    3  public main
+    4  extrn printf                    ; linking with libc
+    5  
+    6  section '.text' executable      ; text
+    7  main:
+    8      ret
+    9  
+    10 section '.data' writeable       ; init (read/write)
+    11 section '.bss'  writeable       ; uninit (reserve with rb/rw/rd/rq
+
+\3. Registers in 64-bit intel cpu 
+
+     8  8    16  32  64
+    AH AL => AX EAX RAX
+    BH BL => BX EBX RBX
+    CH CL => CX ECX RCX
+    DH DL => DX EDX RDX
+
+    R8-R15.general_purpose_64_bit_register
+    RIP.instruction_pointer
+    RFLAGS.flags
+
+    RSI.source_index
+    RDI.dest_index
+    RBP.base_pointer
+    RSP.stack_pointer
+
+    Note:
+        RAX => [FFFF.FFFF]
+        EAX => [EEEE] => [0000.EEEE] upper 32 bits cleared
+
+\4. Declaring variables and lables
+
+\4.1 Labels
+    loop: (global label, public exports, other file can ascess)
+    .done (local label scoped to the nearest local label)
+
+\4.2 FASM Data & Reservation Directives
+
+      8-bit	  BYTE(b)     char, uint8_t, booleans
+     16-bit	  WORD(w)    short, UTF-16 characters
+     32-bit	 DWORD(l)      int, float (IEEE 754 single)
+     64-bit	 QWORD(q)     long, pointers, double (IEEE 754 double)
+    128-bit	 OWORD(o) __int128, 80-bit extended floats (padded)
+           XMMWORD
+
+    Signed:   (imul, idiv, sar, jg) 
+    Unsigned: ( mul,  div, shr, ja)
+
+    SIMD Data Types (Vector Processing) SIMD (Single Instruction, Multiple Data)
+    Register Widths
+        XMM (xmm0–xmm15): 128-bit (SSE, SSE2–SSE4.2)
+        YMM (ymm0–ymm15): 256-bit (AVX, AVX2)
+        ZMM (zmm0–zmm31): 512-bit (AVX-512)
+
+\4.3 //TODO: how to use the data type to define varibales
+    section '.data' writeable // initialized varibales
+        msg db "hi", 10, 0
+        len = $ - greeting
+        count dq 100
+        table dd 1, 2, 3, 4
+        zeros dq 8 dup(0) ; 8 zeroed 64-bit slots
+
+    section '.bss' writeable  // uninitialized varibales
+        scratch     rb 256
+        ids         rd 16
+
+\ Syscall convention for Linux and x86_64
+    // return value in rax
+    // max 6 argument
+    \A.fill the required argument
+        mov rdi
+        mov rsi
+        mov rdx
+        mov r10
+        mov  r8
+        mov  r9
+    \B.Select the syscall 
+        mov rax, [sys_call_number]
+    \C.Call it
+        syscall
+
+\ function call convention for System V AMD64 ABI
+    // return value in rax/xmm0
+    // 6 argument in register, rest is in stack
+    \A.fill the required argument
+        mov rdi
+        mov rsi
+        mov rdx
+        mov rcx
+        mov  r8
+        mov  r9
+    \B.Call it
+        call [funcSymbol]
+
+\5. Instruction
+
+    x86_64 uses a CISC variable-length encoding where a single mnemonic (like ADD or MOV)
+    maps to multiple opcodes depending on where the source and destination operands live
+    (Intel syntax: dest, src)
+
+\moving
+    mov [dst], [src]
+        mov rax, 5      // reg <= decimal
+        mov rbx, 0x12   // reg <= hex
+        mov rcx, rax    // reg <= reg
+        mov rdx, [0x4001001] // reg <= value at address
+
+
+\Addition 
+    add [dst], [src] // dst += src
+    register, memory, immediate
+    Updates Carry Flag (CF), Overflow Flag (OF), Zero Flag (ZF), Sign Flag (SF), Auxiliary Carry Flag (AF), and Parity Flag (PF)
+\Subtraction
+    sub [dst], [src] // dst -= src
+\increment
+    inc [reg] // reg++
+\decrement
+    dec [reg] // reg--
