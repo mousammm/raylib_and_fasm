@@ -1,4 +1,4 @@
-\1. Assembly coding in, Linux x86_64 GNU/Linux.
+\1. Assembly programming in Linux x86_64 GNU/Linux.
 
     ISA         => x86_64
     syntax      => Intel syntax
@@ -23,8 +23,9 @@
 
 \2.2 main.asm (object file)
     $ fasm main.asm main.o
-    $ ld main.o -o main          # entry _start call only syscall.
-    $ gcc -no-pie main.o -o main # entry main   call libc (mix asm + c)
+    $ ld -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o main main.o -lc
+    or 
+    $ gcc -no-pie main.o -o main
 
     1  format ELF64
     2  
@@ -38,132 +39,76 @@
     10 section '.data' writeable       ; init (read/write)
     11 section '.bss'  writeable       ; uninit (reserve with rb/rw/rd/rq
 
-\3. Registers in 64-bit intel cpu 
+\3 Registers x86_64 (credit => https://wiki.osdev.org/CPU_Registers_x86-64)
 
-\3.1 Basic Overview
-     8  8    16  32  64
-    AH AL => AX EAX RAX
-    BH BL => BX EBX RBX
-    CH CL => CX ECX RCX
-    DH DL => DX EDX RDX
-
-    R8-R15.general_purpose_64_bit_register
-    RIP.instruction_pointer
-    RFLAGS.flags
-
-    RSI.source_index
-    RDI.dest_index
-    RBP.base_pointer
-    RSP.stack_pointer
-
-    Note:
-        RAX => [FFFF.FFFF]
-        EAX => [EEEE] => [0000.EEEE] upper 32 bits cleared
-
-\3.2 All registers [credit => https://wiki.osdev.org/CPU_Registers_x86-64]
     64     	32     	16     	8H      8L
-    RAX 	EAX 	AX 	    AH 	    AL 	    Accumulator
-    RBX 	EBX 	BX 	    BH 	    BL 	    Base
-    RCX 	ECX 	CX 	    CH 	    CL 	    Counter
-    RDX 	EDX 	DX 	    DH 	    DL 	    Data (commonly extends the A register)
-    RSI 	ESI 	SI 	    --  	SIL 	Source index for string operations
-    RDI 	EDI 	DI 	    --  	DIL 	Destination index for string operations
-    RSP 	ESP 	SP 	    --  	SPL 	Stack Pointer
-    RBP 	EBP 	BP 	    --  	BPL 	Base Pointer (meant for stack frames)
-    R8 	    R8D 	R8W 	--  	R8B 	General purpose
-    R9      R9D 	R9W 	--  	R9B 	General purpose
-    R10 	R10D 	R10W 	--  	R10B 	General purpose
-    R11 	R11D 	R11W 	--  	R11B 	General purpose
-    R12 	R12D 	R12W 	--  	R12B 	General purpose
-    R13 	R13D 	R13W 	--  	R13B 	General purpose
-    R14 	R14D 	R14W 	--  	R14B 	General purpose
-    R15 	R15D 	R15W 	--  	R15B 	General purpose 
+    RAX     EAX     AX      AH      AL      Accumulator
+    RBX     EBX     BX      BH      BL      Base
+    RCX     ECX     CX      CH      CL      Counter
+    RDX     EDX     DX      DH      DL      Data (commonly extends the A register)
+    RSI     ESI     SI      --      SIL     Source index for string operations
+    RDI     EDI     DI      --      DIL     Destination index for string operations
+    RSP     ESP     SP      --      SPL     Stack Pointer
+    RBP     EBP     BP      --      BPL     Base Pointer (meant for stack frames)
+    R8      R8D     R8W     --      R8B     General purpose
+    R9      R9D     R9W     --      R9B     General purpose
+    R10     R10D    R10W    --      R10B    General purpose
+    R11     R11D    R11W    --      R11B    General purpose
+    R12     R12D    R12W    --      R12B    General purpose
+    R13     R13D    R13W    --      R13B    General purpose
+    R14     R14D    R14W    --      R14B    General purpose
+    R15     R15D    R15W    --      R15B    General purpose 
+    RIP                                     Instruction pointer
+    RFLAGS                                  Flags
 
-\4. Declaring variables and lables
+    // TODO SIMD registers ?
 
-\4.1 Labels
+\Data type/Memory Reservation
+
+     bits               fasm/gas      c equivalent
+    (  8)byte            dd/.byte   (int8_t/char/uint8_t/unsigned char)
+    ( 16)word            dw/.word   (int16_t/short/uint16_t/unsigned short)
+    ( 38)double_word     dd/.long   (int32_t/int/uint32_t/unsigned int)
+    ( 68)quad_word       dq/.quad   (int64_t/uint64_t)
+    (128)octa_word       do/.octo   (__int128/unsigned __int128)
+
+\Varibale
+    my_byte   db 0xFF               ; 1 byte
+    my_word   dw 0x1234             ; 2 bytes (stored in little-endian: 34 12)
+    my_dword  dd 100000             ; 4 bytes
+    my_qword  dq 0x1122334455667788 ; 8 bytes
+   
+\Arrays 
+    word_arr  dw 10, 20, 30, 40     ; 4 words = 8 bytes total
+    
+\Repeating values using TIMES
+    zeros     times 10 dw 0         ; Array of 10 words initialized to 0
+
+\Labels
     loop: (global label, public exports, other file can ascess)
     .done (local label scoped to the nearest local label)
 
-\4.2 FASM Data & Reservation Directives
+\Syscall
+    mov [rdi->rsi->rdx->r10->r8->r9]
+    mov rax, [sys_call_number]
+    syscall
+    // return value => rax
 
-      8-bit	  BYTE(b)     char, uint8_t, booleans
-     16-bit	  WORD(w)    short, UTF-16 characters
-     32-bit	 DWORD(l)      int, float (IEEE 754 single)
-     64-bit	 QWORD(q)     long, pointers, double (IEEE 754 double)
-    128-bit	 OWORD(o) __int128, 80-bit extended floats (padded)
-           XMMWORD
+\Function Call
+    mov [rdi->rsi->rdx->rcx->r8->r9->stack]
+    call [funcSymbol]
+    // return value => rax/xmm0
 
-    Signed:   (imul, idiv, sar, jg) 
-    Unsigned: ( mul,  div, shr, ja)
-
-    SIMD Data Types (Vector Processing) SIMD (Single Instruction, Multiple Data)
-    Register Widths
-        XMM (xmm0–xmm15): 128-bit (SSE, SSE2–SSE4.2)
-        YMM (ymm0–ymm15): 256-bit (AVX, AVX2)
-        ZMM (zmm0–zmm31): 512-bit (AVX-512)
-
-\4.3 //TODO: how to use the data type to define varibales
-    section '.data' writeable // initialized varibales
-        msg db "hi", 10, 0
-        len = $ - greeting
-        count dq 100
-        table dd 1, 2, 3, 4
-        zeros dq 8 dup(0) ; 8 zeroed 64-bit slots
-
-    section '.bss' writeable  // uninitialized varibales
-        scratch     rb 256
-        ids         rd 16
-
-\ Syscall convention for Linux and x86_64
-    // return value in rax
-    // max 6 argument
-    \A.fill the required argument
-        mov rdi
-        mov rsi
-        mov rdx
-        mov r10
-        mov  r8
-        mov  r9
-    \B.Select the syscall 
-        mov rax, [sys_call_number]
-    \C.Call it
-        syscall
-
-\ function call convention for System V AMD64 ABI
-    // return value in rax/xmm0
-    // 6 argument in register, rest is in stack
-    \A.fill the required argument
-        mov rdi
-        mov rsi
-        mov rdx
-        mov rcx
-        mov  r8
-        mov  r9
-    \B.Call it
-        call [funcSymbol]
-
-\5. Instruction
-
-    x86_64 uses a CISC variable-length encoding where a single mnemonic (like ADD or MOV)
-    maps to multiple opcodes depending on where the source and destination operands live
-    (Intel syntax: dest, src)
-
-\moving
-    mov [dst], [src]
-        mov rax, 5      // reg <= decimal
-        mov rbx, 0x12   // reg <= hex
-        mov rcx, rax    // reg <= reg
-        mov rdx, [0x4001001] // reg <= value at address
-
-
-\Addition 
-    add [dst], [src] // dst += src
-    register, memory, immediate
-    Updates Carry Flag (CF), Overflow Flag (OF), Zero Flag (ZF), Sign Flag (SF), Auxiliary Carry Flag (AF), and Parity Flag (PF)
-\Subtraction
-    sub [dst], [src] // dst -= src
-\increment
-    inc [reg] // reg++
-\decrement
-    dec [reg] // reg--
+\Addression mode
+    \A.Immediate                mov rax, 10
+    \B.Register                 mov rax, rbx
+    \C.Direct                   mov rax, 0x123456
+    \D.Indirect                 mov rax, [x123456]
+    \E.Indirect_Displacement    mov rax, 8[rbx]
+    \F.Indirect_scaled_index    mov rax, [8+rbx]
+    
+    mov [dst] [src]
+    add [dst] [src]
+    sub [dst] [src]
+    inc [src]
+    dex [src]
